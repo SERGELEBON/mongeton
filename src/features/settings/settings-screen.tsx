@@ -1,12 +1,13 @@
 import { Ionicons } from '@expo/vector-icons';
+import { useState } from 'react';
 import { View } from 'react-native';
 
 import { Logo } from '@/components/logo';
 import { AppText, Button, Card, ErrorText, Loading, Screen, Segmented, SwitchRow } from '@/components/ui';
 import { Spacing } from '@/constants/theme';
-import { useProfile, useRates, useUpdateProfile } from '@/data/hooks';
+import { useProfile, useRates, useSetBaseCurrency, useUpdateProfile } from '@/data/hooks';
 import { COUNTRIES, COUNTRY_CODES, type CountryCode } from '@/domain/countries';
-import { CURRENCY_CODES, DEFAULT_CURRENCY, type CurrencyCode, type Language } from '@/domain/currency';
+import { CURRENCIES, CURRENCY_CODES, DEFAULT_CURRENCY, type CurrencyCode, type Language } from '@/domain/currency';
 import { DetectionCard } from '@/features/import/import-entry';
 import { TelegramCard } from '@/features/settings/telegram-card';
 import { useTheme } from '@/hooks/use-theme';
@@ -23,6 +24,9 @@ export function SettingsScreen() {
   const profile = useProfile();
   const rates = useRates();
   const updateProfile = useUpdateProfile();
+  const setBaseCurrency = useSetBaseCurrency();
+  // Devise choisie en attente de confirmation (la conversion modifie tous les montants).
+  const [pendingCurrency, setPendingCurrency] = useState<CurrencyCode | null>(null);
 
   if (profile.isPending || rates.isPending) return <Loading />;
   const base = profile.data?.base_currency ?? DEFAULT_CURRENCY;
@@ -32,9 +36,15 @@ export function SettingsScreen() {
     prefs.update({ language });
     updateProfile.mutate({ language });
   };
-  const setCurrency = (currency: CurrencyCode) => {
-    prefs.update({ currency });
-    updateProfile.mutate({ base_currency: currency });
+  const confirmCurrency = () => {
+    if (!pendingCurrency) return;
+    const currency = pendingCurrency;
+    setBaseCurrency.mutate(currency, {
+      onSuccess: () => {
+        prefs.update({ currency });
+        setPendingCurrency(null);
+      },
+    });
   };
   const setCountry = (country: CountryCode) => {
     prefs.update({ country });
@@ -74,12 +84,34 @@ export function SettingsScreen() {
               { value: 'USD', label: '$ USD' },
               { value: 'EUR', label: '€ EUR' },
             ]}
-            value={base}
-            onChange={setCurrency}
+            value={pendingCurrency ?? base}
+            onChange={(code) => setPendingCurrency(code === base ? null : code)}
           />
           <AppText variant="caption" tone="textSecondary">
             {t.settings.currencyHint}
           </AppText>
+          {pendingCurrency && rates.data ? (
+            <View style={{ gap: Spacing.sm, marginTop: Spacing.xs }}>
+              <AppText variant="caption" tone="accent">
+                {fmt(t.settings.currencyConfirm, {
+                  from: CURRENCIES[base].symbol,
+                  to: CURRENCIES[pendingCurrency].symbol,
+                  example: `${money(10000, base)} → ${money(
+                    (10000 / rates.data[base]) * rates.data[pendingCurrency],
+                    pendingCurrency
+                  )}`,
+                })}
+              </AppText>
+              <Button label={t.settings.currencyConvert} onPress={confirmCurrency} loading={setBaseCurrency.isPending} />
+              <Button
+                label={t.common.cancel}
+                variant="outline"
+                tone="textSecondary"
+                onPress={() => setPendingCurrency(null)}
+              />
+              <ErrorText error={setBaseCurrency.error} />
+            </View>
+          ) : null}
         </View>
         <SwitchRow
           label={t.settings.religious}

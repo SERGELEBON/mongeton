@@ -4,7 +4,7 @@
  * Chaque fonction lève une Error lisible en cas d'échec (pas d'échec silencieux,
  * contrairement au `getOrNull()` d'Ivy).
  */
-import type { Rates } from '@/domain/currency';
+import type { CurrencyCode, Rates } from '@/domain/currency';
 import { supabase } from '@/lib/supabase';
 
 import {
@@ -52,6 +52,12 @@ export async function getProfile(): Promise<Profile> {
 
 export async function updateProfile(userId: string, patch: ProfilePatch): Promise<void> {
   checkWrite(await supabase.from('profiles').update(patch).eq('id', userId));
+}
+
+/** Change la devise principale ET convertit comptes, transactions et challenges (une seule devise). */
+export async function setBaseCurrency(currency: CurrencyCode): Promise<void> {
+  const { error } = await supabase.rpc('set_base_currency', { p_currency: currency });
+  if (error) throw new Error(error.message);
 }
 
 /** Code à usage unique (30 min) pour relier Telegram via le bot. */

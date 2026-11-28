@@ -13,7 +13,7 @@ export type Profile = {
   telegram_chat_id: number | null;
 };
 
-export type ProfilePatch = Partial<Pick<Profile, 'base_currency' | 'language' | 'religious_enabled' | 'country'>>;
+export type ProfilePatch = Partial<Pick<Profile, 'language' | 'religious_enabled' | 'country'>>;
 
 export type Account = {
   id: string;

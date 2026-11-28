@@ -5,7 +5,7 @@
  */
 import { useEffect, useRef } from 'react';
 
-import { useProfile, useUpdateProfile } from '@/data/hooks';
+import { useProfile, useSetBaseCurrency, useUpdateProfile } from '@/data/hooks';
 import { useAuth } from '@/providers/auth';
 import { usePreferences } from '@/providers/preferences';
 
@@ -14,6 +14,7 @@ export function ProfileSync() {
   const prefs = usePreferences();
   const profile = useProfile({ enabled: !!session });
   const updateProfile = useUpdateProfile();
+  const setBaseCurrency = useSetBaseCurrency();
   const done = useRef<string | null>(null);
 
   useEffect(() => {
@@ -24,10 +25,11 @@ export function ProfileSync() {
     if (prefs.pendingProfileSync) {
       updateProfile.mutate({
         language: prefs.language,
-        base_currency: prefs.currency,
         religious_enabled: prefs.religiousEnabled,
         country: prefs.country,
       });
+      // Convertit aussi le compte « Espèces » créé à l'inscription (ex. Google : FCFA par défaut).
+      if (profile.data.base_currency !== prefs.currency) setBaseCurrency.mutate(prefs.currency);
       prefs.update({ pendingProfileSync: false });
     } else {
       prefs.update({
@@ -37,7 +39,7 @@ export function ProfileSync() {
         country: profile.data.country,
       });
     }
-  }, [session?.user.id, profile.data, prefs, updateProfile]);
+  }, [session?.user.id, profile.data, prefs, updateProfile, setBaseCurrency]);
 
   return null;
 }

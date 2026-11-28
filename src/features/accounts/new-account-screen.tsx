@@ -3,21 +3,14 @@ import { useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
 import { PROVIDER_COLORS, PROVIDER_NAMES, ProviderLogo } from '@/components/provider-logo';
-import { AppText, Button, ErrorText, Input, Screen, Segmented } from '@/components/ui';
+import { AppText, Button, ErrorText, Input, Screen } from '@/components/ui';
 import { Fonts, Radius, Spacing } from '@/constants/theme';
 import { useCreateAccount, useProfile } from '@/data/hooks';
-import { COUNTRIES, providersFor, type ProviderId } from '@/domain/countries';
-import { DEFAULT_CURRENCY, parseAmount, type CurrencyCode } from '@/domain/currency';
+import { providersFor, type ProviderId } from '@/domain/countries';
+import { CURRENCIES, DEFAULT_CURRENCY, parseAmount } from '@/domain/currency';
 import { useTheme } from '@/hooks/use-theme';
 import { useI18n } from '@/i18n';
 import { usePreferences } from '@/providers/preferences';
-
-const CURRENCY_OPTIONS: { value: CurrencyCode; label: string }[] = [
-  { value: 'XOF', label: 'FCFA' },
-  { value: 'GHS', label: 'GH₵' },
-  { value: 'USD', label: '$ USD' },
-  { value: 'EUR', label: '€ EUR' },
-];
 
 export function NewAccountScreen() {
   const { t } = useI18n();
@@ -28,18 +21,15 @@ export function NewAccountScreen() {
 
   const country = profile.data?.country ?? prefs.country;
   const providers = providersFor(country);
-  const countryCurrency = country ? COUNTRIES[country].currency : null;
 
   const [provider, setProvider] = useState<ProviderId>(providers[0]);
   const [name, setName] = useState('');
-  const [currency, setCurrency] = useState<CurrencyCode | null>(null);
   const [initial, setInitial] = useState('');
   const [formError, setFormError] = useState<string | null>(null);
 
   const providerName = (p: ProviderId) => (p === 'cash' || p === 'bank' ? t.providers[p] : PROVIDER_NAMES[p]);
-  // Mobile Money -> devise du pays ; sinon devise principale de l'utilisateur.
-  const selectedCurrency =
-    currency ?? countryCurrency ?? profile.data?.base_currency ?? DEFAULT_CURRENCY;
+  // Une seule devise dans toute l'app : la devise principale de l'utilisateur.
+  const selectedCurrency = profile.data?.base_currency ?? prefs.currency ?? DEFAULT_CURRENCY;
 
   async function save() {
     setFormError(null);
@@ -100,14 +90,8 @@ export function NewAccountScreen() {
         onChangeText={setName}
         placeholder={providerName(provider)}
       />
-      <Segmented<CurrencyCode>
-        label={t.accounts.currency}
-        options={CURRENCY_OPTIONS}
-        value={selectedCurrency}
-        onChange={setCurrency}
-      />
       <Input
-        label={`${t.accounts.initialBalance} (${selectedCurrency})`}
+        label={`${t.accounts.initialBalance} (${CURRENCIES[selectedCurrency].symbol})`}
         value={initial}
         onChangeText={setInitial}
         keyboardType="decimal-pad"

@@ -4,6 +4,7 @@
  */
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 
+import type { CurrencyCode } from '@/domain/currency';
 import { useAuth } from '@/providers/auth';
 
 import * as repo from './repository';
@@ -106,6 +107,15 @@ export function useDeleteAccount() {
 }
 
 /** Mise à jour optimiste : l'écran change immédiatement, annulée si Supabase refuse. */
+/** Devise unique : convertit toutes les données côté serveur, puis recharge tout. */
+export function useSetBaseCurrency() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (currency: CurrencyCode) => repo.setBaseCurrency(currency),
+    onSettled: () => qc.invalidateQueries(),
+  });
+}
+
 export function useUpdateProfile() {
   const qc = useQueryClient();
   const { session } = useAuth();
